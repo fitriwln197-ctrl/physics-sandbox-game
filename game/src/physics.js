@@ -388,8 +388,10 @@ export function stepWorld(world, dt) {
     b.y += b.vy * dt;
     b.angle += b.av * dt;
     // Resting bodies that are barely moving fall asleep to keep stacks stable.
+    // A body is supported when a contact's normal points from the body below
+    // toward it (up) — for c.b that is ny < -0.6, for c.a it is ny > 0.6.
     const supported = world.contacts.some(
-      (c) => (c.a === b && c.ny < -0.6) || (c.b === b && c.ny > 0.6),
+      (c) => (c.a === b && c.ny > 0.6) || (c.b === b && c.ny < -0.6),
     );
     const speed = Math.hypot(b.vx, b.vy);
     if (supported && speed < 6 && Math.abs(b.av) < 0.08) {

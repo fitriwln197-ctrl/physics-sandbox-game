@@ -282,7 +282,7 @@ function drawHud(ctx, game) {
   ctx.textAlign = 'left';
   ctx.fillText('TumbleWorks', 16, 27);
   ctx.fillStyle = '#f5efe4';
-  ctx.font = '16px system-ui, sans-serif';
+  ctx.font = '15px system-ui, sans-serif';
   ctx.fillText(`Score  ${game.score}`, 220, 26);
   ctx.fillText(`Parts  ${game.world.bodies.length}`, 350, 26);
   // Goal checklist.
@@ -291,12 +291,12 @@ function drawHud(ctx, game) {
     const done = game.goalsDone[g.id];
     ctx.fillStyle = done ? '#8dff9e' : '#f5efe4';
     ctx.fillText(`${done ? '✓' : '○'} ${g.label}`, gx, 26);
-    gx += ctx.measureText(`${done ? '✓' : '○'} ${g.label}`).width + 26;
+    gx += ctx.measureText(`${done ? '✓' : '○'} ${g.label}`).width + 20;
   }
   ctx.textAlign = 'right';
   ctx.fillStyle = '#cbb89a';
-  ctx.font = '14px system-ui, sans-serif';
-  ctx.fillText('R restart · Q/E rotate · drag parts · right-click delete', CFG.W - 16, 25);
+  ctx.font = '13px system-ui, sans-serif';
+  ctx.fillText('R restart · Q/E rotate · drag parts', CFG.W - 16, 25);
   ctx.textAlign = 'left';
 }
 

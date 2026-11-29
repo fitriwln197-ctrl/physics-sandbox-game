@@ -25,7 +25,7 @@ function settle(game, maxSteps, readyFn, checkGoals = false) {
 
 function stackTower(game, x, baseY, n, jitter) {
   for (let i = 0; i < n; i += 1) {
-    const jx = jitter ? (jitter() - 0.5) * 6 : 0;
+    const jx = jitter ? (jitter() - 0.5) * 2 : 0;
     makeBox(game.world, x + jx, baseY - CFG.boxSize / 2 - i * CFG.boxSize, 0);
   }
 }
@@ -36,7 +36,7 @@ function demoScene(game, rng) {
   stackTower(game, 280, CFG.platforms[0].top, 4, rng);
   makePlank(game.world, 640, CFG.gap.top - 40, 0);
   makeBall(game.world, 180, 200);
-  makeBall(game.world, 980, 180);
+  makeBall(game.world, 1150, 180);
   makeWheel(game.world, 700, CFG.floorTop - CFG.wheelR);
   game.spawnTargetStack();
   makeRopeBetween(game.world, 700, 150, 760, 260, (x, y) => bodyAt(game.world, x, y));
@@ -55,8 +55,8 @@ export function runShot(game, mode, seed) {
   } else if (mode === 'build') {
     // Toolbar visible, a half-built scene, ghost preview on the box tool.
     stackTower(game, 280, CFG.platforms[0].top, 3, rng);
-    makePlank(game.world, 640, CFG.gap.top - 60, 0.06);
-    makeBall(game.world, 900, 300);
+    makePlank(game.world, 640, CFG.gap.top - 9, 0);
+    makeBall(game.world, 1150, 300);
     makeWheel(game.world, 700, CFG.floorTop - CFG.wheelR);
     game.spawnTargetStack();
     game.input.tool = 'box';

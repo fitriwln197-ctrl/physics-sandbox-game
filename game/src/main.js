@@ -37,11 +37,13 @@ export class Game {
   }
 
   spawnTargetStack() {
+    // A little pyramid on the right platform: two boxes, one box, the target.
+    // Every block rests exactly on the one below it, so it stands until hit.
     const px = 1000;
     const top = CFG.platforms[1].top;
     makeBox(this.world, px - 30, top - CFG.boxSize / 2, 0);
     makeBox(this.world, px + 30, top - CFG.boxSize / 2, 0);
-    makePlank(this.world, px, top - CFG.boxSize - 9, 0);
+    makeBox(this.world, px, top - CFG.boxSize - CFG.boxSize / 2, 0);
     this.targetBody = makeTarget(this.world, px, top - CFG.boxSize * 2 - CFG.boxSize / 2);
   }
 
@@ -141,15 +143,19 @@ export class Game {
   // --- goals ---------------------------------------------------------------
   towerLevel() {
     // Level 1 = resting on the floor or a platform; each body above adds one.
+    // A contact's normal points from c.a to c.b, so the other body is below
+    // this one when the normal points down from it (c.a, ny > 0.6) or up
+    // toward it (c.b, ny < -0.6).
     const levels = new Map();
     const sorted = [...this.world.bodies].sort((a, b) => b.y - a.y);
     for (const b of sorted) {
       let level = 0;
       for (const c of this.world.contacts) {
-        const other = c.a === b ? c.b : c.b === b ? c.a : null;
-        if (!other) continue;
-        const above = c.a === b ? c.ny < -0.6 : c.ny > 0.6;
-        if (!above) continue;
+        let other = null;
+        let above = false;
+        if (c.a === b) { other = c.b; above = c.ny > 0.6; }
+        else if (c.b === b) { other = c.a; above = c.ny < -0.6; }
+        if (!other || !above) continue;
         if (other.static) level = Math.max(level, 1);
         else if (levels.has(other)) level = Math.max(level, levels.get(other) + 1);
       }
