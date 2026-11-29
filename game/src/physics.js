@@ -73,7 +73,9 @@ function projectBox(corners, ax, ay) {
   return { min, max };
 }
 
-// Returns a contact {a, b, nx, ny, px, py, pen} or null. Normal points from a to b.
+// A collision is {a, b, nx, ny, points: [{px, py, pen}]} — normal from a to b,
+// one point per contact patch (two for a box face resting on a box face: a
+// single corner point would let a stack pivot and gain energy).
 function collide(a, b) {
   if (a.shape === 'circle' && b.shape === 'circle') return collideCircleCircle(a, b);
   if (a.shape === 'circle' && b.shape === 'box') {
@@ -94,7 +96,7 @@ function collideCircleCircle(a, b) {
   const d = Math.sqrt(d2);
   const nx = dx / d;
   const ny = dy / d;
-  return { a, b, nx, ny, px: a.x + nx * a.r, py: a.y + ny * a.r, pen: rr - d };
+  return { a, b, nx, ny, points: [{ px: a.x + nx * a.r, py: a.y + ny * a.r, pen: rr - d }] };
 }
 
 function collideCircleBox(box, circle) {
@@ -134,7 +136,7 @@ function collideCircleBox(box, circle) {
     }
     const rnx = nx * wc0 - ny * ws0;
     const rny = nx * ws0 + ny * wc0;
-    return { a: box, b: circle, nx: rnx, ny: rny, px, py, pen };
+    return { a: box, b: circle, nx: rnx, ny: rny, points: [{ px, py, pen }] };
   }
   const ddx = lx - cx;
   const ddy = ly - cy;
@@ -150,7 +152,15 @@ function collideCircleBox(box, circle) {
   px = box.x + (cx * wc - cy * ws);
   py = box.y + (cx * ws + cy * wc);
   pen = circle.r - d;
-  return { a: box, b: circle, nx, ny, px, py, pen };
+  return { a: box, b: circle, nx, ny, points: [{ px, py, pen }] };
+}
+
+function vertexInsideBox(p, box) {
+  const c = Math.cos(-box.angle);
+  const s = Math.sin(-box.angle);
+  const lx = (p.x - box.x) * c - (p.y - box.y) * s;
+  const ly = (p.x - box.x) * s + (p.y - box.y) * c;
+  return Math.abs(lx) <= box.w / 2 + 0.5 && Math.abs(ly) <= box.h / 2 + 0.5;
 }
 
 function collideBoxBox(a, b) {
@@ -178,21 +188,25 @@ function collideBoxBox(a, b) {
   if (dx * bestAxis.x + dy * bestAxis.y < 0) {
     bestAxis = { x: -bestAxis.x, y: -bestAxis.y };
   }
-  // Contact point: average of the deepest vertices of each box along the normal.
-  let px = 0;
-  let py = 0;
-  let n = 0;
+  const nx = bestAxis.x;
+  const ny = bestAxis.y;
+  // Contact points: the deepest vertices of each box inside the other,
+  // at most two — a face resting on a face needs two points to stay put.
+  const minB = Math.min(...cb.map((p) => p.x * nx + p.y * ny));
+  const maxA = Math.max(...ca.map((p) => p.x * nx + p.y * ny));
+  const pts = [];
   for (const p of ca) {
-    const d = (p.x - b.x) * bestAxis.x + (p.y - b.y) * bestAxis.y;
-    if (d < 0) { px += p.x; py += p.y; n += 1; }
+    if (vertexInsideBox(p, b)) pts.push({ px: p.x, py: p.y, pen: p.x * nx + p.y * ny - minB });
   }
   for (const p of cb) {
-    const d = (p.x - a.x) * bestAxis.x + (p.y - a.y) * bestAxis.y;
-    if (d > 0) { px += p.x; py += p.y; n += 1; }
+    if (vertexInsideBox(p, a)) pts.push({ px: p.x, py: p.y, pen: maxA - (p.x * nx + p.y * ny) });
   }
-  if (n === 0) { px = (a.x + b.x) / 2; py = (a.y + b.y) / 2; }
-  else { px /= n; py /= n; }
-  return { a, b, nx: bestAxis.x, ny: bestAxis.y, px, py, pen: bestPen };
+  pts.sort((p, q) => q.pen - p.pen);
+  const points = pts.slice(0, 2);
+  if (points.length === 0) {
+    points.push({ px: (a.x + b.x) / 2, py: (a.y + b.y) / 2, pen: bestPen });
+  }
+  return { a, b, nx, ny, points };
 }
 
 function applyImpulse(c, dt) {
@@ -346,6 +360,8 @@ export function stepWorld(world, dt) {
       b.vx *= CFG.maxSpeed / sp;
       b.vy *= CFG.maxSpeed / sp;
     }
+    if (b.av > 12) b.av = 12;
+    if (b.av < -12) b.av = -12;
   }
   // Broad phase: every pair (small scene, fine).
   world.contacts = [];
@@ -358,8 +374,15 @@ export function stepWorld(world, dt) {
       const ra = a.shape === 'circle' ? a.r : Math.hypot(a.w, a.h) / 2;
       const rb = b.shape === 'circle' ? b.r : Math.hypot(b.w, b.h) / 2;
       if (Math.abs(a.x - b.x) > ra + rb || Math.abs(a.y - b.y) > ra + rb) continue;
-      const c = collide(a, b);
-      if (c) world.contacts.push(c);
+      const col = collide(a, b);
+      if (col) {
+        for (const pt of col.points) {
+          world.contacts.push({
+            a: col.a, b: col.b, nx: col.nx, ny: col.ny,
+            px: pt.px, py: pt.py, pen: pt.pen,
+          });
+        }
+      }
     }
   }
   for (let k = 0; k < CFG.iterations; k += 1) {
@@ -394,9 +417,14 @@ export function stepWorld(world, dt) {
       (c) => (c.a === b && c.ny > 0.6) || (c.b === b && c.ny < -0.6),
     );
     const speed = Math.hypot(b.vx, b.vy);
-    if (supported && speed < 6 && Math.abs(b.av) < 0.08) {
+    if (supported && speed < 25 && Math.abs(b.av) < 0.2) {
+      // Bleed off the tiny oscillation energy of a resting stack so it
+      // settles instead of slowly leaning over.
+      b.vx *= 0.85;
+      b.vy *= 0.85;
+      b.av *= 0.85;
       b.restTimer += 1;
-      if (b.restTimer > 20) {
+      if (b.restTimer > 20 && speed < 6) {
         b.vx = 0;
         b.vy = 0;
         b.av = 0;
