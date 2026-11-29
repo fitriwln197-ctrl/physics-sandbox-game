@@ -19,6 +19,7 @@ export function makeWorld() {
 export function addBody(world, body) {
   body.id = nextId;
   nextId += 1;
+  body.angle = body.angle ?? 0;
   body.vx = body.vx ?? 0;
   body.vy = body.vy ?? 0;
   body.av = body.av ?? 0;
@@ -116,23 +117,23 @@ function collideCircleBox(box, circle) {
     // Circle centre inside the box: push out along the smallest axis.
     const ox = hw - Math.abs(lx);
     const oy = hh - Math.abs(ly);
+    const wc0 = Math.cos(box.angle);
+    const ws0 = Math.sin(box.angle);
     if (ox < oy) {
       nx = lx >= 0 ? 1 : -1;
       ny = 0;
       pen = ox + circle.r;
-      px = box.x + nx * hw;
-      py = box.y;
+      px = box.x + nx * hw * wc0;
+      py = box.y + nx * hw * ws0;
     } else {
       nx = 0;
       ny = ly >= 0 ? 1 : -1;
       pen = oy + circle.r;
-      px = box.x;
-      py = box.y + ny * hh;
+      px = box.x - ny * hh * ws0;
+      py = box.y + ny * hh * wc0;
     }
-    const wc = Math.cos(box.angle);
-    const ws = Math.sin(box.angle);
-    const rnx = nx * wc - ny * ws;
-    const rny = nx * ws + ny * wc;
+    const rnx = nx * wc0 - ny * ws0;
+    const rny = nx * ws0 + ny * wc0;
     return { a: box, b: circle, nx: rnx, ny: rny, px, py, pen };
   }
   const ddx = lx - cx;
@@ -214,9 +215,9 @@ function applyImpulse(c, dt) {
   // Baumgarte bias keeps stacks from sinking; slop avoids jitter.
   const slop = 0.5;
   const beta = 0.2;
-  const bias = (beta / dt) * Math.max(0, c.pen - slop);
+  const bias = (beta / dt) * Math.min(20, Math.max(0, c.pen - slop));
   const rest = vn < -60 ? Math.max(a.rest, b.rest) : 0;
-  let jn = (-(vn + bias) - rest * Math.max(0, -vn)) / kn;
+  let jn = (-vn + bias - rest * Math.max(0, -vn)) / kn;
   // Restitution handled as a bounce only when closing fast; bias already covers rest.
   if (vn < -60) jn = (-vn * (1 + rest)) / kn + bias / kn;
   // An impulse may only push bodies apart, never pull them together.

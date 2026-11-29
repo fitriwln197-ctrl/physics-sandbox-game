@@ -135,8 +135,8 @@ try {
   // Pick the box tool (first toolbar button, centred at x=325, y=67).
   await click(325, 67);
   console.log('tool after toolbar click:', await evalState('window.__tumble.input.tool'));
-  // Stack 5 boxes at x=280, centres 632, 576, 520, 464, 408.
-  for (const y of [632, 576, 520, 464, 408]) {
+  // Stack 5 boxes at x=280 on the left platform (top 560), centres 532..308.
+  for (const y of [532, 476, 420, 364, 308]) {
     await click(280, y);
     await sleep(120);
   }
